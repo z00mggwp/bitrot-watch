@@ -8,7 +8,7 @@ import json
 import os
 import sys
 import time
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 __version__ = "0.1.0"
@@ -170,6 +170,8 @@ def main(argv: list[str] | None = None) -> int:
         s = sub.add_parser(name, help=text)
         s.add_argument("folder", type=Path)
         s.add_argument("--limit", type=int, default=50, help="most names to list per group (default 50)")
+        if name in ("check", "update"):
+            s.add_argument("--json", action="store_true", help="print the complete report as JSON")
     s = sub.add_parser("compare", help="check a second copy against the record of the first")
     s.add_argument("folder", type=Path)
     s.add_argument("copy", type=Path)
@@ -193,11 +195,17 @@ def main(argv: list[str] | None = None) -> int:
             return 1 if r.unreadable else 0
         record = load(args.folder)
         r, fresh = compare(args.folder, record, _progress)
-        show(r, args.limit)
+        if not args.json:
+            show(r, args.limit)
         if args.cmd == "update":
             store(args.folder, merge(record, r, fresh))
-            print("\nRecord updated." + (" Damaged files stay listed until you restore them." if r.damaged or r.unreadable else ""))
+            if args.json:
+                print(json.dumps(asdict(r)))
+            else:
+                print("\nRecord updated." + (" Damaged files stay listed until you restore them." if r.damaged or r.unreadable else ""))
             return 1 if r.damaged or r.unreadable else 0
+        if args.json:
+            print(json.dumps(asdict(r)))
         return 1 if r.damaged or r.unreadable or r.missing else 0
     except (WatchError, OSError) as e:
         print(f"bitrot-watch: {e}", file=sys.stderr)

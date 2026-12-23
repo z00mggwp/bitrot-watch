@@ -26,6 +26,13 @@ Edited (2)
   budget.ods
 ```
 
+For scripts, use `bitrot-watch check /mnt/photos --json` or
+`bitrot-watch update /mnt/photos --json`. Standard output contains one object:
+`ok` counts unchanged files; `damaged`, `changed`, `missing`, `new`, and
+`unreadable` list names relative to the folder; and `moved` lists pairs of
+`[old_name, new_name]`. JSON includes every finding regardless of `--limit`.
+The commands keep their usual exit codes. Errors without a report go to stderr.
+
 - Tells **damage** apart from normal edits, moved files and new files
 - `update` never accepts damage: a damaged file stays on the list until you restore it
 - The record is one file, `.bitrot-watch.json`, inside the folder. It travels with the disk and checks itself for damage

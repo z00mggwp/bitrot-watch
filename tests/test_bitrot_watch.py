@@ -1,5 +1,6 @@
 import contextlib
 import io
+import json
 import os
 import shutil
 import tempfile
@@ -38,6 +39,40 @@ class Watch(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("3 files are unchanged", out)
         self.assertEqual(self.cli("start", self.root)[0], 2)
+
+    def test_check_json_is_an_untruncated_report(self):
+        self.rot("a.txt")
+        (self.root / "b.txt").rename(self.root / "moved.txt")
+        (self.root / "şarkı" / "new.txt").write_text("new", "utf-8")
+        code, out = self.cli("check", self.root, "--json", "--limit", 0)
+        self.assertEqual(code, 1)
+        self.assertEqual(json.loads(out), {
+            "ok": 1,
+            "damaged": ["a.txt"],
+            "changed": [],
+            "missing": [],
+            "new": ["şarkı/new.txt"],
+            "moved": [["b.txt", "moved.txt"]],
+            "unreadable": [],
+        })
+
+    def test_update_json_reports_changes_and_updates_the_record(self):
+        (self.root / "a.txt").write_text("edited with a new size", "utf-8")
+        code, out = self.cli("update", self.root, "--json")
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out)["changed"], ["a.txt"])
+        code, out = self.cli("check", self.root, "--json")
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out)["ok"], 3)
+        self.assertEqual(json.loads(out)["changed"], [])
+
+    def test_json_error_has_no_report_on_stdout(self):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = bw.main(["check", str(self.root / "nope"), "--json"])
+        self.assertEqual(code, 2)
+        self.assertEqual(out.getvalue(), "")
+        self.assertIn("is not a folder", err.getvalue())
 
     def test_damage_is_reported_until_restored(self):
         good = (self.root / "a.txt").read_bytes()
